@@ -1,7 +1,7 @@
 # @tastic/split-screen
 
-Two-player split-screen layout engine for React Native games: device-orientation-aware zone
-splitting, which physical side each player lands on, and the fade transition between them.
+Two-to-four-player split-screen layout engine for React Native games: device-aware zones, player
+seating, and transitions between two-player layouts.
 
 Sibling to [`@tastic/hud`](https://github.com/jayrdeaton/react-native-hud), the popover/dropdown/
 gauge/dialog kit whose components render correctly inside this package's 180°-rotated zone. This
@@ -21,8 +21,8 @@ device is held:
 Which arrangement a device is in right now (the seat mode) is
 [`@tastic/core`](https://github.com/jayrdeaton/react-native-game-core)'s `useOrientationState`: side by
 side when the window is wider than tall, face to face otherwise, following the window live, with no
-provider to mount (see core's "Seat mode and orientation"). This package is the two-player layout on top
-of that reading:
+provider to mount (see core's "Seat mode and orientation"). This package provides two-player layouts
+on top of that reading, plus fixed party quarters:
 
 - **Zones that are free to reflow** (a lobby's player panels): `DualZoneLayout` renders face-to-face
   (rotate-and-stack) or side-by-side (plain left/right row) to match, fading across a change instead of
@@ -30,6 +30,9 @@ of that reading:
   frame or two before a fade would otherwise cover it).
 - **Inside a zone**, `useZoneBounds` tells a popover where its zone ends, and `needsSharedNeutralZone`
   says whether shared actions can sit in a corner.
+- **Party quarters**: `FourZoneLayout` places seats 1 and 3 near-side, seats 4 and 2 far-side, with a
+  shared band in the middle. It can span the far side for three players and rotate the far pair on a
+  tablet; set `rotateFarPlayers={false}` for a computer where all zones stay upright.
 
 Everything else about orientation (`useOrientationState`, `FakeLandscapeView`, `rotateInsets` and the
 rest) is `@tastic/core`'s, imported from there. This package re-exported it under older names up to 0.5.5
@@ -92,10 +95,46 @@ so a fresh mount's first correction snaps straight to the right layout.
   context on the web, so a popover's own `zIndex` can't reach across a zone boundary. They're
   independent because both players can have something open at once.
 
-### Zone bounds (`useZoneBounds`)
+## Usage: fixed party quarters (`FourZoneLayout`)
 
-Inside a `DualZoneLayout` zone, `useZoneBounds()` returns that zone's `ZoneBounds`, so a popover,
-dropdown or dialog anchored there can stay out of the shared row and the other player's half. It
+```tsx
+import { FourZoneLayout } from '@tastic/split-screen'
+
+function PartyLoadout({ atComputer }: { atComputer: boolean }) {
+  return (
+    <FourZoneLayout
+      playerCount={4}
+      p1={<PlayerPanel seat={1} />}
+      p2={<PlayerPanel seat={2} />}
+      p3={<PlayerPanel seat={3} />}
+      p4={<PlayerPanel seat={4} />}
+      shared={<SharedSettingsRow />}
+      rotateFarPlayers={!atComputer}
+    />
+  )
+}
+```
+
+Seat 1 is near left and seat 3 near right, seat 4 far left and seat 2 far right, so seats 1 and 2 stay
+across from each other, as in 2 Player. Its props:
+
+- `playerCount`: `3` or `4`. With 3, leave out `p4`, and seat 2 takes the whole far row.
+- `p1`, `p2`, `p3`, `p4`: each player's zone, its content by the shared band.
+- `shared` (optional): the band across the middle, between the near side and the far.
+- `rotateFarPlayers` (optional, true): turns the far side's zones 180° to face its own end, for a tablet
+  on a table. False keeps every zone upright, for people at a computer.
+- `p1Elevated`, `p2Elevated`, `p3Elevated`, `p4Elevated`, `sharedElevated` (optional): as
+  `DualZoneLayout`'s, for whichever zone has a popover open.
+
+It covers its parent and lets presses through between the panels, so a press-away layer can sit under
+it. Each zone gets a measured `ZoneBounds.rect` as well as the shared band's edge, so a host can keep a
+popover in that player's quarter.
+
+## Zone bounds (`useZoneBounds`)
+
+Inside a player zone, `useZoneBounds()` returns that zone's `ZoneBounds`, so a popover, dropdown or
+dialog anchored there can stay out of neighboring zones. `DualZoneLayout` provides the shared-edge
+fields; `FourZoneLayout` also provides `rect` with the measured window-space bounds of the quarter. It
 returns `null` outside a zone (in `shared`, on a solo screen, or before the shared row's first
 measurement lands), so a caller just skips its extra clamp until it resolves. `@tastic/hud`'s
 `useZoneClampedAlign` is built on it.
@@ -106,12 +145,14 @@ measurement lands), so a caller just skips its extra clamp until it resolves. `@
 - `zoneSide`: `'belowShared'` (p1 face to face, or either zone side by side) or `'aboveShared'` (p2 face
   to face): which way from `sharedEdgeY` the zone lies. Only that direction is bounded by
   `sharedEdgeY`; the other runs to the screen's own edge.
+- `rect` (`ZoneRect`: `{ left, top, right, bottom }`, optional): the whole zone in window space, only in a
+  `FourZoneLayout` zone, whose content must stay inside all four edges.
 - `rotated`: whether the zone is turned 180° in real-world terms, counting an enclosing
   `FakeLandscapeView`'s upside-down turn as well as p2's own. Content placed with plain relative styles
   (`top: '100%'`) inside a turned zone appears flipped, so a caller choosing a real-world direction
   itself flips it for such a component.
 
-### Corners or a shared neutral zone (`needsSharedNeutralZone`)
+## Corners or a shared neutral zone (`needsSharedNeutralZone`)
 
 `needsSharedNeutralZone(orientationMode, humanPlayerCount)` is true when more than one human shares the
 device face to face: the one layout where a fixed corner can't be reached right-side up by both

@@ -87,8 +87,9 @@ Enforced by ESLint + Prettier - run the linter before finishing any task.
 |---|---|
 | `actionZone.ts` | `needsSharedNeutralZone(orientationMode, humanPlayerCount)`: whether shared actions need a vertically centered spot (two humans face to face) or can sit in corners. |
 | `useDualZoneLayout.ts` | The committed (not live) layout state plus a Reanimated opacity style - fades out, swaps content, fades in across a rotation, rather than snapping instantly. Returns `panelLayout` so a caller can also size other things (e.g. a press-away zone rect) against the same painted state. |
-| `DualZoneLayout.tsx` | Renders `p1`/`p2`/`shared` in whichever arrangement `panelLayout` calls for - face-to-face (p2 rotated 180° and stacked) or side-by-side (plain left/right row) - driven by `useDualZoneLayout`'s state and fade style. Only covers the two-player, reflowing case; a solo screen, or a board whose zones must stay fixed, doesn't need this component. |
-| `useZoneBounds.ts` | Context carrying the currently-rendered `DualZoneLayout` zone's own bounds/rotation state (`sharedEdgeY`, `zoneSide`, `rotated`) down to consumers inside it - e.g. `@tastic/hud` popovers that need to clamp against the shared row or account for a 180°-rotated zone's locally-inverted positioning. `null` outside a zone. |
+| `DualZoneLayout.tsx` | Renders `p1`/`p2`/`shared` in whichever arrangement `panelLayout` calls for - face-to-face (p2 rotated 180° and stacked) or side-by-side (plain left/right row) - driven by `useDualZoneLayout`'s state and fade style. |
+| `FourZoneLayout.tsx` | Fixed party quarters for three or four players, with seats 1/3 near, 4/2 far, a shared band, and measured bounds per seat. |
+| `useZoneBounds.ts` | Context carrying the current zone's shared-edge/rotation state, and a full `rect` for fixed party quarters, to consumers such as HUD popovers. `null` outside a player zone. |
 | `index.ts` | Public exports. |
 
 ### Why `useDualZoneLayout` and `DualZoneLayout` are split
@@ -106,8 +107,9 @@ The complete `src/index.ts` export list:
 ```ts
 export { needsSharedNeutralZone } from './actionZone'
 export { DualZoneLayout } from './DualZoneLayout'
+export { FourZoneLayout } from './FourZoneLayout'
 export { type DualZoneLayoutState, useDualZoneLayout } from './useDualZoneLayout'
-export { useZoneBounds, type ZoneBounds } from './useZoneBounds'
+export { useZoneBounds, type ZoneBounds, type ZoneRect } from './useZoneBounds'
 ```
 
 The orientation reading and rotation math (`useOrientationState`, `OrientationProvider`,

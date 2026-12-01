@@ -21,6 +21,7 @@ const FAKE_MEASURED_RECT = { height: 48, width: 300, x: 0, y: 120 }
 interface FakeViewProps {
   children?: React.ReactNode
   onLayout?: () => void
+  pointerEvents?: string
   ref?: React.Ref<FakeViewNode>
   style?: unknown
 }

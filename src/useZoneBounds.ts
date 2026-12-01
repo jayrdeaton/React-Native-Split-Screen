@@ -1,6 +1,9 @@
 import { createContext, useContext } from 'react'
 
 export interface ZoneBounds {
+  // Absolute window-space edges of this zone when the layout exposes a full rectangle (e.g. a
+  // party quarter). Existing two-zone layouts continue to provide only the shared edge below.
+  rect?: ZoneRect
   // Absolute window Y-coordinate (same coordinate space as View.measureInWindow - post-transform,
   // so this is correct even from inside p2's 180°-rotated zone) of the edge between this zone and
   // the shared row. A popover/dropdown/dialog anchored inside this zone must not cross this line -
@@ -37,9 +40,16 @@ export interface ZoneBounds {
   rotated: boolean
 }
 
+export interface ZoneRect {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
 const ZoneBoundsContext = createContext<ZoneBounds | null>(null)
 
-// null outside a DualZoneLayout zone (e.g. from `shared`, a solo screen not using this package at
+// null outside a player zone (e.g. from `shared`, a solo screen not using this package at
 // all, or simply before the shared row's own first measurement has landed) - callers own the
 // "no bounds yet" fallback, which is typically just deferring any extra clamp until this resolves.
 export function useZoneBounds(): ZoneBounds | null {

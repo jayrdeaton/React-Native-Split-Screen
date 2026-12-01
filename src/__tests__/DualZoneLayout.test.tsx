@@ -3,6 +3,7 @@ import { act, render } from '@testing-library/react'
 import { View } from '../__mocks__/react-native'
 import Animated from '../__mocks__/react-native-reanimated'
 import { DualZoneLayout } from '../DualZoneLayout'
+import { FourZoneLayout } from '../FourZoneLayout'
 import { DualZoneLayoutState } from '../useDualZoneLayout'
 import { useZoneBounds, ZoneBounds } from '../useZoneBounds'
 
@@ -21,11 +22,24 @@ function measureSharedZone() {
   })
 }
 
+function measureFourZoneLayout() {
+  const layoutCalls = View.mock.calls.filter(([props]) => typeof props?.onLayout === 'function')
+  act(() => {
+    layoutCalls.forEach(([props]) => props?.onLayout?.())
+  })
+}
+
 // There's no DOM way to read a React context from outside, so this renders as one of p1/p2/shared and reports whatever
 // bounds it sees via a callback instead.
 function BoundsProbe({ label, onValue }: { label: string; onValue: (value: ZoneBounds | null) => void }) {
   onValue(useZoneBounds())
   return label
+}
+
+// The text a zone's wrapper was handed, through the bounds provider round it.
+function textOf(children: unknown): string {
+  const inner = (children as { props?: { children?: unknown } } | undefined)?.props?.children
+  return typeof inner === 'string' ? inner : ''
 }
 
 function panelLayout(overrides: Partial<DualZoneLayoutState> = {}): DualZoneLayoutState {
@@ -186,5 +200,62 @@ describe('DualZoneLayout', () => {
   it('renders with no shared content at all, since the prop is optional', () => {
     const { container } = render(<DualZoneLayout panelLayout={panelLayout()} panelFadeStyle={{}} p1='p1-content' p2='p2-content' />)
     expect(container.textContent).toBe('p2-contentp1-content')
+  })
+})
+
+describe('FourZoneLayout', () => {
+  beforeEach(() => {
+    View.mockClear()
+  })
+
+  it('gives three players the full far side and two near-side quarters', () => {
+    const { container } = render(<FourZoneLayout playerCount={3} p1='p1' p2='p2' p3='p3' shared='shared' />)
+    const text = container.textContent ?? ''
+
+    expect(text.indexOf('p2')).toBeLessThan(text.indexOf('shared'))
+    expect(text.indexOf('shared')).toBeLessThan(text.indexOf('p1'))
+    expect(text.indexOf('p1')).toBeLessThan(text.indexOf('p3'))
+    expect(text).not.toContain('p4')
+  })
+
+  it('reports measured quarter bounds and rotates only the far pair by default', () => {
+    const bounds: Record<string, ZoneBounds | null> = {}
+    const probe = (seat: string) => <BoundsProbe label={seat} onValue={(value) => (bounds[seat] = value)} />
+    render(<FourZoneLayout playerCount={4} p1={probe('p1')} p2={probe('p2')} p3={probe('p3')} p4={probe('p4')} shared='shared' />)
+    measureFourZoneLayout()
+
+    expect(bounds.p4).toEqual({ rect: { left: 0, top: 120, right: 300, bottom: 168 }, rotated: true, sharedEdgeY: 120, zoneSide: 'aboveShared' })
+    expect(bounds.p2).toEqual({ rect: { left: 0, top: 120, right: 300, bottom: 168 }, rotated: true, sharedEdgeY: 120, zoneSide: 'aboveShared' })
+    expect(bounds.p1).toEqual({ rect: { left: 0, top: 120, right: 300, bottom: 168 }, rotated: false, sharedEdgeY: 168, zoneSide: 'belowShared' })
+    expect(bounds.p3).toEqual({ rect: { left: 0, top: 120, right: 300, bottom: 168 }, rotated: false, sharedEdgeY: 168, zoneSide: 'belowShared' })
+  })
+
+  it('lets presses through everywhere but its panels, since it covers its parent', () => {
+    render(<FourZoneLayout playerCount={4} p1='p1' p2='p2' p3='p3' p4='p4' shared='shared' />)
+    // The layout, its two rows, the band and the four zones.
+    expect(View.mock.calls).toHaveLength(8)
+    for (const [props] of View.mock.calls) expect(props?.pointerEvents).toBe('box-none')
+  })
+
+  it.each([
+    ['turned', true, 'flex-start'],
+    ['upright', false, 'flex-end']
+  ])('sets every panel by the band, with a far side that is %s', (_, rotateFarPlayers, far) => {
+    render(<FourZoneLayout playerCount={4} p1='p1' p2='p2' p3='p3' p4='p4' shared='shared' rotateFarPlayers={rotateFarPlayers} />)
+    const justify = (seat: string) => {
+      const zone = View.mock.calls.map(([props]) => props).find((props) => textOf(props?.children) === seat)
+      return Object.assign({}, ...[zone?.style].flat().filter(Boolean)).justifyContent
+    }
+    expect(['p1', 'p3', 'p2', 'p4'].map(justify)).toEqual(['flex-start', 'flex-start', far, far])
+  })
+
+  it('keeps the far pair upright when requested for a computer layout', () => {
+    const bounds: Record<string, ZoneBounds | null> = {}
+    const probe = (seat: string) => <BoundsProbe label={seat} onValue={(value) => (bounds[seat] = value)} />
+    render(<FourZoneLayout playerCount={4} p1={probe('p1')} p2={probe('p2')} p3={probe('p3')} p4={probe('p4')} rotateFarPlayers={false} />)
+    measureFourZoneLayout()
+
+    expect(bounds.p2?.rotated).toBe(false)
+    expect(bounds.p4?.rotated).toBe(false)
   })
 })

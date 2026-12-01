@@ -3,5 +3,6 @@
 // from @tastic/core.
 export { needsSharedNeutralZone } from './actionZone'
 export { DualZoneLayout } from './DualZoneLayout'
+export { FourZoneLayout } from './FourZoneLayout'
 export { type DualZoneLayoutState, useDualZoneLayout } from './useDualZoneLayout'
-export { useZoneBounds, type ZoneBounds } from './useZoneBounds'
+export { useZoneBounds, type ZoneBounds, type ZoneRect } from './useZoneBounds'
