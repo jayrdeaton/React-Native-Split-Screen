@@ -94,13 +94,18 @@ export function DualZoneLayout({ panelLayout, panelFadeStyle, p1, p2, shared, p1
     const p2Bounds: ZoneBounds | null = sharedBounds && { rotated: !panelLayout.upsideDown, sharedEdgeY: sharedBounds.top, zoneSide: 'aboveShared' }
     const p1Bounds: ZoneBounds | null = sharedBounds && { rotated: panelLayout.upsideDown, sharedEdgeY: sharedBounds.bottom, zoneSide: 'belowShared' }
 
+    // It fills its parent: each player's zone takes half the room around the shared row, their panel at
+    // their own edge of the screen (the bottom of p2's turned zone is the top of the screen), the shared
+    // row between (Jay, 2026-12-05: in 2 Player face to face each player's seat buttons sit where one
+    // person's footer does, at their own edge). The zones cover the screen, so they let presses through
+    // everywhere but their panels, to whatever sits under them (a press-away catcher).
     return (
-      <View style={styles.dualZone}>
-        <Animated.View style={[styles.rotated180, panelFadeStyle, p2Elevated && styles.elevated]}>
+      <View pointerEvents='box-none' style={styles.dualZone}>
+        <Animated.View pointerEvents='box-none' style={[styles.faceZone, styles.rotated180, panelFadeStyle, p2Elevated && styles.elevated]}>
           <ZoneBoundsProvider value={p2Bounds}>{p2}</ZoneBoundsProvider>
         </Animated.View>
         {sharedZone}
-        <Animated.View style={[panelFadeStyle, p1Elevated && styles.elevated]}>
+        <Animated.View pointerEvents='box-none' style={[styles.faceZone, panelFadeStyle, p1Elevated && styles.elevated]}>
           <ZoneBoundsProvider value={p1Bounds}>{p1}</ZoneBoundsProvider>
         </Animated.View>
       </View>
@@ -126,8 +131,11 @@ export function DualZoneLayout({ panelLayout, panelFadeStyle, p1, p2, shared, p1
 }
 
 const styles = StyleSheet.create({
+  // Face to face fills its parent (see the render above).
   dualZone: {
     alignItems: 'center',
+    alignSelf: 'stretch',
+    flex: 1,
     gap: 28
   },
   // Matches the zIndex every consuming app's own popover-elevation styles already use (e.g.
@@ -136,6 +144,15 @@ const styles = StyleSheet.create({
   // that same trick at the zone-wrapper level.
   elevated: {
     zIndex: 100
+  },
+  // A player's half, face to face: at least its panel's height (flexGrow alone keeps the content's own
+  // height as its basis, so a panel taller than half a small screen is never squeezed), sharing what's
+  // left evenly with the other half, the panel at the far end from the shared row.
+  faceZone: {
+    alignItems: 'center',
+    alignSelf: 'stretch',
+    flexGrow: 1,
+    justifyContent: 'flex-end'
   },
   playersRow: {
     alignItems: 'center',

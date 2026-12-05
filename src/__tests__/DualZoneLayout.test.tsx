@@ -70,6 +70,26 @@ describe('DualZoneLayout', () => {
       expect(text.indexOf('shared-content')).toBeLessThan(text.indexOf('p1-content'))
     })
 
+    // Jay, 2026-12-05: each player's seat buttons at their own edge, as one person's footer.
+    it("fills its parent, each player's panel at their own edge, letting presses through around them", () => {
+      render(<DualZoneLayout panelLayout={panelLayout()} panelFadeStyle={{}} p1='p1-content' p2='p2-content' shared='shared-content' />)
+      const flat = (style: unknown) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean))
+      const layout = View.mock.calls.map(([props]) => props).find((props) => flat(props?.style).flex === 1)
+      expect((layout as { pointerEvents?: string } | undefined)?.pointerEvents).toBe('box-none')
+      expect(flat(layout?.style)).toMatchObject({ alignSelf: 'stretch', flex: 1 })
+      const zones = Animated.View.mock.calls.map(([props]) => props)
+      expect(zones).toHaveLength(2)
+      for (const zone of zones) {
+        expect((zone as { pointerEvents?: string } | undefined)?.pointerEvents).toBe('box-none')
+        // flexGrow alone: a half is never shorter than its panel
+        expect(flat(zone?.style)).toMatchObject({ alignSelf: 'stretch', flexGrow: 1, justifyContent: 'flex-end' })
+        expect(flat(zone?.style).flex).toBeUndefined()
+      }
+      // p2's half is turned, so its far end is the top of the screen
+      expect(flat(zones[0]?.style).transform).toEqual([{ rotate: '180deg' }])
+      expect(flat(zones[1]?.style).transform).toBeUndefined()
+    })
+
     it('leaves both zones without bounds until the shared row has actually measured itself', () => {
       let p1Bounds: ZoneBounds | null | undefined
       let p2Bounds: ZoneBounds | null | undefined

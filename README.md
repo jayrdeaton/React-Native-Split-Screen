@@ -87,7 +87,11 @@ so a fresh mount's first correction snaps straight to the right layout.
 
 - `panelLayout`, `panelFadeStyle`: from `useDualZoneLayout`.
 - `p1`, `p2`: each player's zone. Face to face, p2's zone is turned 180° and stacked above p1's; side
-  by side, the two sit in a plain row ordered by `p1OnRight`.
+  by side, the two sit in a plain row ordered by `p1OnRight`. Face to face (0.7.1+) the layout fills its
+  parent: each zone takes half the room around `shared` (never less than its content's height), its
+  content at the player's own edge of the screen, and the empty room in a zone lets presses through to
+  whatever is under it (a press-away catcher). Pad each zone's content for its edge's safe area yourself:
+  p2's is turned, so its bottom padding clears the top of the screen.
 - `shared` (optional): the row both players read right-side up, between the two zones face to face and
   above the row side by side.
 - `p1Elevated`, `p2Elevated`, `sharedElevated` (optional): raise that zone above the others while a
