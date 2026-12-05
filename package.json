@@ -1,6 +1,6 @@
 {
   "name": "@tastic/split-screen",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Two-to-four-player split-screen layout engine for React Native games: device-aware zones, player seating, and two-player layout transitions",
   "keywords": [
     "react-native",
