@@ -9,6 +9,13 @@ export interface ZoneBounds {
   // the shared row. A popover/dropdown/dialog anchored inside this zone must not cross this line -
   // past it is the shared row, or the opposite player's own zone.
   sharedEdgeY: number
+  // Where the zones sit above and below the shared row (face to face, a party's quarters: 0.7.2+), the middle of the
+  // shared row. A player's own menu may cover the shared row up to here, never past it, so a menu opening toward the
+  // middle has half the band's room as well as its own, and the menus of players on opposite sides never meet (Jay,
+  // 2026-12-12, of the shell's setup page: "Yes, whole band", then the middle of it once two opposite players' menus
+  // met in the band). Absent side by side, where the shared row is above both zones and a menu stops at it
+  // (sharedEdgeY).
+  sharedMidY?: number
   // Which real-world direction this zone's own content lives on relative to sharedEdgeY -
   // 'belowShared' for p1 in face-to-face (shared sits above p1) or either zone in side-by-side
   // (shared sits above the row); 'aboveShared' for p2 in face-to-face (shared sits below p2, since

@@ -32,7 +32,8 @@ on top of that reading, plus fixed party quarters:
   says whether shared actions can sit in a corner.
 - **Party quarters**: `FourZoneLayout` places seats 1 and 3 near-side, seats 4 and 2 far-side, with a
   shared band in the middle. It can span the far side for three players and rotate the far pair on a
-  tablet; set `rotateFarPlayers={false}` for a computer where all zones stay upright.
+  tablet; set `rotateFarPlayers={false}` for a computer where all zones stay upright. Either way each
+  panel sits at its own edge of the screen (0.7.2+).
 
 Everything else about orientation (`useOrientationState`, `FakeLandscapeView`, `rotateInsets` and the
 rest) is `@tastic/core`'s, imported from there. This package re-exported it under older names up to 0.5.5
@@ -93,11 +94,21 @@ so a fresh mount's first correction snaps straight to the right layout.
   whatever is under it (a press-away catcher). Pad each zone's content for its edge's safe area yourself:
   p2's is turned, so its bottom padding clears the top of the screen.
 - `shared` (optional): the row both players read right-side up, between the two zones face to face and
-  above the row side by side.
-- `p1Elevated`, `p2Elevated`, `sharedElevated` (optional): raise that zone above the others while a
-  popover inside it is open, so it can paint over a neighboring zone. Each zone is its own stacking
-  context on the web, so a popover's own `zIndex` can't reach across a zone boundary. They're
-  independent because both players can have something open at once.
+  above the row side by side. It's 28pt from each zone, and in a window too short for everything those
+  gaps give way first, down to 8pt each (0.7.2+).
+- `sideBySideGap` (optional, `SIDE_BY_SIDE_GAP`, 180): side by side, how far apart the two zones sit
+  (0.7.2+). The zones are level at their feet, so each player's last control (a Ready) lines up with the
+  other's whatever is above it. A caller whose zones can't both fit a narrow window 180pt apart hands in a
+  smaller gap; `SIDE_BY_SIDE_GAP` is exported for working it out.
+- `p1Elevated`, `p2Elevated`, `sharedElevated` (optional, `ZoneElevation`): raise that zone above the
+  others while a popover inside it is open, so it can paint over a neighboring zone. Each zone is its own
+  stacking context on the web, so a popover's own `zIndex` can't reach across a zone boundary. They're
+  independent because both players can have something open at once. `true` raises a zone; a number (0.7.2+)
+  says which of several raised zones is on top, the highest, so a caller with menus open in more than one
+  zone passes each the order its menu opened in and the one opened last draws over the others (0 is not
+  raised). Side by side each half is raised in its own box: on the web the row holding them is no layer of
+  its own, so a half with nothing open stays under another zone's popover; natively the row goes up as its
+  higher half, since a view's children never draw past its siblings.
 
 ## Usage: fixed party quarters (`FourZoneLayout`)
 
@@ -123,16 +134,20 @@ Seat 1 is near left and seat 3 near right, seat 4 far left and seat 2 far right,
 across from each other, as in 2 Player. Its props:
 
 - `playerCount`: `3` or `4`. With 3, leave out `p4`, and seat 2 takes the whole far row.
-- `p1`, `p2`, `p3`, `p4`: each player's zone, its content by the shared band.
+- `p1`, `p2`, `p3`, `p4`: each player's zone. Its content sits at its own edge of the screen (0.7.2+), as
+  `DualZoneLayout`'s do face to face, and the rest of the zone, toward the band, is room for its menus; pad
+  the content for its edge's safe area yourself: the near side's as bottom padding, the far side's as bottom
+  padding when turned (the top of the screen once turned) and as top padding when upright.
 - `shared` (optional): the band across the middle, between the near side and the far.
 - `rotateFarPlayers` (optional, true): turns the far side's zones 180° to face its own end, for a tablet
   on a table. False keeps every zone upright, for people at a computer.
 - `p1Elevated`, `p2Elevated`, `p3Elevated`, `p4Elevated`, `sharedElevated` (optional): as
-  `DualZoneLayout`'s, for whichever zone has a popover open.
+  `DualZoneLayout`'s, for whichever zone has a popover open, a number for which is on top. On the web
+  each quarter is raised on its own; natively its row (the far side, the near side) goes up with it.
 
 It covers its parent and lets presses through between the panels, so a press-away layer can sit under
-it. Each zone gets a measured `ZoneBounds.rect` as well as the shared band's edge, so a host can keep a
-popover in that player's quarter.
+it. Each zone gets a measured `ZoneBounds.rect` as well as the shared band's edges, so a host can keep a
+popover in that player's quarter, letting it cover the band but not the other row (0.7.2+).
 
 ## Zone bounds (`useZoneBounds`)
 
@@ -146,11 +161,18 @@ measurement lands), so a caller just skips its extra clamp until it resolves. `@
 - `sharedEdgeY`: the window Y of the edge between this zone and the shared row (the same space as
   `measureInWindow`, post-transform, so it's right from inside p2's turned zone too). Content anchored
   in the zone must not cross it.
+- `sharedMidY` (optional, 0.7.2+): where the zones sit above and below the shared row (face to face,
+  and `FourZoneLayout`'s quarters), the window Y of the row's middle. A player's own menu may cover the
+  shared row up to it, never past it, so the menus of players on opposite sides never meet there. Absent
+  side by side, where the shared row is above both zones and content stops at `sharedEdgeY`.
 - `zoneSide`: `'belowShared'` (p1 face to face, or either zone side by side) or `'aboveShared'` (p2 face
   to face): which way from `sharedEdgeY` the zone lies. Only that direction is bounded by
-  `sharedEdgeY`; the other runs to the screen's own edge.
-- `rect` (`ZoneRect`: `{ left, top, right, bottom }`, optional): the whole zone in window space, only in a
-  `FourZoneLayout` zone, whose content must stay inside all four edges.
+  `sharedEdgeY` (or `sharedMidY`, where there is one); the other runs to the screen's own edge.
+- `rect` (`ZoneRect`: `{ left, top, right, bottom }`, optional): the zone's room in window space, whose
+  content stays inside its left and right edges and its outer one. In a `FourZoneLayout` zone it's the
+  quarter, which toward the band may run to `sharedMidY`. Side by side (0.7.2+, once both halves are
+  measured) it's that half's side of the screen below the shared row, split at the line between the two
+  halves, so a menu opened in one stays out of the other's wherever it fits in its half.
 - `rotated`: whether the zone is turned 180° in real-world terms, counting an enclosing
   `FakeLandscapeView`'s upside-down turn as well as p2's own. Content placed with plain relative styles
   (`top: '100%'`) inside a turned zone appears flipped, so a caller choosing a real-world direction
